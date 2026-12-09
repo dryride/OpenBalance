@@ -10,6 +10,52 @@
 import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.stats import chi2
+from scipy.constants import g as GRAVITY
+
+def calculate_st(trial, force_lf, force_rf, force_lh, force_rh, weight_kg: float = None, ref_sd: float = None):
+    """
+    Berechnet den Stability Index (ST) nach Kohen-Raz (1991).
+    Erwartet alle Kraftsignale (force_*) einheitlich in Newton [N].
+    Falls weight_kg (in kg) übergeben wird, wird es intern in Newton umgerechnet.
+    """
+    a = np.asarray(force_lf, dtype=float)
+    b = np.asarray(force_lh, dtype=float)
+    c = np.asarray(force_rf, dtype=float)
+    d = np.asarray(force_rh, dtype=float)
+
+    # Messdauer t bestimmen
+    n_samples = len(a)
+    if getattr(trial, "duration", None) and trial.duration > 0:
+        t = float(trial.duration)
+    elif getattr(trial, "sample_rate", None) and trial.sample_rate > 0:
+        t = n_samples / float(trial.sample_rate)
+    else:
+        raise ValueError("Messdauer 't' konnte nicht bestimmt werden.")
+
+    # Körpergewicht W in Newton [N] bestimmen
+    if weight_kg is not None and weight_kg > 0:
+        W = float(weight_kg) * GRAVITY
+    else:
+        # Aus den Kraftsignalen (bereits in N) mitteln
+        W = float(np.nanmean(a + b + c + d))
+
+    if W <= 0 or np.isnan(W):
+        trial.parameters['ST'] = np.nan
+        return trial
+
+    sq_diffs = (
+        np.diff(a) ** 2 +
+        np.diff(b) ** 2 +
+        np.diff(c) ** 2 +
+        np.diff(d) ** 2
+    )
+    st_value = (t * np.sqrt(np.nansum(sq_diffs))) / W
+    trial.parameters['ST'] = float(st_value)
+
+    if ref_sd is not None and ref_sd > 0:
+        trial.parameters['SS'] = float(st_value / ref_sd)
+
+    return trial
 
 def calculate_tetrax_cop(trial, a_tetrax: float = 25.0, b_tetrax: float = 16.5, side_length: float = 16.0):
     """
