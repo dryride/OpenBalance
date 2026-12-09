@@ -8,10 +8,11 @@
 #     http://www.apache.org/licenses/LICENSE-2.0
 
 """
-Reader für Tetrax Posturographie-System-Exporte (enthält M1 bis M8 in einer Datei).
+Reader für Tetrax Posturographie-System-Exporte (M1 bis M8).
 """
 
 import os
+import datetime
 import numpy as np
 from openbalance.io.readers.base import BaseReader
 from openbalance.core.trial import Trial
@@ -20,11 +21,10 @@ from openbalance import Session
 
 class TetraxReader(BaseReader):
     """
-    Liest einen Tetrax-Einzelexport (.txt), der alle Messungen (M1 bis M8,
-    jeweils 4096 Zeilen = 4 Platten à 1024 Samples bei 32 Hz) enthält.
+    Liest einen Tetrax-Einzelexport (.txt) ein.
+    Jede Messung (M1..M8) besteht aus 4096 Samples (4 Platten à 1024 Samples bei 32 Hz).
     """
 
-    # Exakte Zeilenbereiche für M1 bis M8 aus der Tetrax-Exportdatei
     MEASUREMENT_RANGES = [
         ("M1", 28, 4124),
         ("M2", 4125, 8221),
@@ -36,8 +36,7 @@ class TetraxReader(BaseReader):
         ("M8", 28707, 32803),
     ]
 
-    def _convert_data(self, data_lines):
-        """Konvertiert String-Listen mit Komma-Dezimaltrennzeichen in ein NumPy-Array."""
+    def _convert_data(self, data_lines) -> np.ndarray:
         return np.asarray(
             [float(item.rstrip().replace(',', '.')) for item in data_lines],
             dtype=float
@@ -45,32 +44,46 @@ class TetraxReader(BaseReader):
 
     def _split_plates(self, block_1d: np.ndarray) -> np.ndarray:
         """
-        Teilt den 4096-Sample-Stream in die 4 Platten auf:
-        Tetrax-Stream A, B, C, D -> F1 (0:1024), F2 (1024:2048), F3 (3072:4096), F4 (2048:3072).
+        Teilt den 4096-Sample-Stream exakt wie im alten BalancePackage auf:
+        Tetrax A, B, C, D -> F1 (0:1024), F2 (1024:2048), F3 (3072:4096), F4 (2048:3072).
         """
-        f1 = block_1d[0:1024]     # Platte A
-        f2 = block_1d[1024:2048]  # Platte B
-        f3 = block_1d[3072:4096]  # Platte D -> F3
-        f4 = block_1d[2048:3072]  # Platte C -> F4
+        f1 = block_1d[0:1024]     # A
+        f2 = block_1d[1024:2048]  # B
+        f3 = block_1d[3072:4096]  # D
+        f4 = block_1d[2048:3072]  # C
         return np.column_stack((f1, f2, f3, f4))
 
+    def _calculate_age(self, dob_str: str, meas_date_str: str) -> str:
+        """Berechnet das Alter aus Geburtsdatum und Messdatum (falls beide im Format dd.mm.yyyy vorliegen)."""
+        for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                dob = datetime.datetime.strptime(dob_str.strip(), fmt)
+                mdate = datetime.datetime.strptime(meas_date_str.strip().split()[0], fmt)
+                age = mdate.year - dob.year - ((mdate.month, mdate.day) < (dob.month, dob.day))
+                return str(age)
+            except ValueError:
+                continue
+        return ""
+
     def _extract_metadata(self, lines, filepath: str) -> dict:
-        """Extrahiert die Patienten- und Messungs-Metadaten aus dem Tetrax-Header."""
+        meas_date = lines[13].strip() if len(lines) > 13 else ""
+        dob = lines[9].strip() if len(lines) > 9 else ""
+        name = lines[0].strip() if len(lines) > 0 else ""
+        if not name and len(lines) > 7:
+            name = lines[7].strip()
+
         return {
-            "name": lines[0].strip() if len(lines) > 0 else "",
+            "name": name,
             "surname": lines[6].strip() if len(lines) > 6 else "",
             "patient_id": lines[8].strip() if len(lines) > 8 else "",
-            "dob": lines[9].strip() if len(lines) > 9 else "",
+            "dob": dob,
+            "age": self._calculate_age(dob, meas_date),
             "sex": lines[10].strip() if len(lines) > 10 else "",
-            "date": lines[13].strip() if len(lines) > 13 else "",
+            "date": meas_date,
             "file_info": os.path.basename(filepath),
         }
 
     def read_session(self, filepath: str, sample_rate: float = 32.0) -> Session:
-        """
-        Liest alle in der Tetrax-Datei vorhandenen Messungen (M1–M4 oder M1–M8)
-        als vollständige Session mit einzelnen Trial-Objekten ein.
-        """
         with open(filepath, 'r', encoding='utf-8', errors='ignore') as file_obj:
             lines = file_obj.readlines()
 
@@ -78,7 +91,6 @@ class TetraxReader(BaseReader):
         session = Session(patient_metadata=metadata)
 
         for cond_name, start_idx, end_idx in self.MEASUREMENT_RANGES:
-            # Unterstützt sowohl 4-Messungs- als auch 8-Messungs-Exporte
             if len(lines) < end_idx:
                 break
 
@@ -103,6 +115,5 @@ class TetraxReader(BaseReader):
         return session
 
     def read(self, filepath: str, sample_rate: float = 32.0, measurement_index: int = 0) -> Trial:
-        """Kompatibilitätsmethode für BaseReader: gibt ein einzelnes Trial (Standard: M1) zurück."""
         session = self.read_session(filepath, sample_rate=sample_rate)
         return session.trials[measurement_index]
