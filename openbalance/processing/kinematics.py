@@ -11,6 +11,22 @@ import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.stats import chi2
 
+def calculate_tetrax_cop(trial, a_tetrax: float = 25.0, b_tetrax: float = 16.5, side_length: float = 16.0):
+    """
+    Berechnet den COP für das Tetrax-System mit trapezförmiger Plattenanordnung
+    (F1=Ferse links, F2=Vorfuß links, F3=Vorfuß rechts, F4=Ferse rechts).
+    """
+    d_tetrax = round((a_tetrax - b_tetrax) / 2.0, 2)
+    c_tetrax = round(np.sqrt(side_length**2 - d_tetrax**2), 2)
+
+    tetrax_coords = [
+        (-b_tetrax / 2.0, -c_tetrax / 2.0),
+        (-a_tetrax / 2.0,  c_tetrax / 2.0),
+        ( a_tetrax / 2.0,  c_tetrax / 2.0),
+        ( b_tetrax / 2.0, -c_tetrax / 2.0),
+    ]
+    return calculate_cop(trial, tetrax_coords)
+
 def calculate_cop(trial, sensor_coordinates: list):
     """
     Berechnet den generischen Center of Pressure (COP) fr alle Kanle.
