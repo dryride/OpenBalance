@@ -28,6 +28,9 @@ TRANSLATIONS = {
         "area_ratio": "Outlier Excursion Ratio",
         "unit_cm": "cm",
         "unit_cm2": "cm^2",
+        "romberg_title": "Romberg-Quotienten (EC / EO)",
+        "rq_short": "RQ",
+        "st_short": "ST",
         "pl_short": "PL",      # Path Length
         "wdi_short": "WDI",    # Weight Distribution Index
         "cha_short": "CHA",    # Convex Hull Area
@@ -55,6 +58,9 @@ TRANSLATIONS = {
         "area_ratio": "Outlier Excursion Ratio",
         "unit_cm": "cm",
         "unit_cm2": "cm^2",
+        "romberg_title": "Romberg Quotients (EC / EO)",
+        "rq_short": "RQ",
+        "st_short": "ST",
         "pl_short": "PL",      # Path Length
         "wdi_short": "WDI",    # Weight Distribution Index
         "cha_short": "CHA",    # Convex Hull Area
