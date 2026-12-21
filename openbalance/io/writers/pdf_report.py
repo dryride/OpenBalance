@@ -109,7 +109,7 @@ def generate_balance_report(session, output_filename, lang="en"):
             y_start = 30
 
         x = x_positions[col]
-        y = y_start + (row * 95)
+        y = y_start + (row * 96)
 
         # Titel der Messung + optionaler Romberg-Hinweis bei EC-Messungen (M2, M4, M6, M8)
         rq_pl = next(
@@ -124,7 +124,7 @@ def generate_balance_report(session, output_filename, lang="en"):
         pdf.text(x, y, header_text)
 
         if 'plot_path' in trial.parameters:
-            pdf.image(trial.parameters['plot_path'], x=x, y=y + 1, w=75)
+            pdf.image(trial.parameters['plot_path'], x=x, y=y + 1, w=70)
 
         # Parameter aus dem Trial abholen
         path_len = trial.parameters.get('Path_Length', 0.0)
@@ -136,11 +136,20 @@ def generate_balance_report(session, output_filename, lang="en"):
         a_diff = trial.parameters.get('Area_Diff', 0.0)
         a_ratio = trial.parameters.get('Area_Ratio', 0.0)
 
+        # Bewegungsableitungen (v, a, j) abholen
+        vx_mean = trial.parameters.get('COP_x_velocity_mean', 0.0)
+        vy_mean = trial.parameters.get('COP_y_velocity_mean', 0.0)
+        ax_mean = trial.parameters.get('COP_x_acceleration_mean', 0.0)
+        ay_mean = trial.parameters.get('COP_y_acceleration_mean', 0.0)
+        jx_mean = trial.parameters.get('COP_x_jerk_mean', 0.0)
+        jy_mean = trial.parameters.get('COP_y_jerk_mean', 0.0)
+
         # --- ZWEISPALTIGES PARAMETER-LAYOUT ---
         pdf.set_font('Arial', '', 7)
-        text_y = y + 79
+        text_y = y + 74
         line_h = 3.5
         col2_offset = 38
+        col2_x = x + col2_offset
 
         # SPALTE 1: Basis-Werte & Outlier-Parameter
         pdf.text(x, text_y, f"{t['pl_short']}: {path_len:.2f} {t['unit_cm']}")
@@ -152,11 +161,20 @@ def generate_balance_report(session, output_filename, lang="en"):
 
         # SPALTE 2: Flächen-Vergleich & ST
         pdf.set_font('Arial', 'I', 7)
-        col2_x = x + col2_offset
-
         pdf.text(col2_x, text_y, f"{t['cha_short']}: {a_hull:.2f} {t['unit_cm2']}")
         pdf.text(col2_x, text_y + line_h, f"{t['pea_short']}: {a_ell:.2f} {t['unit_cm2']}")
         pdf.text(col2_x, text_y + 2 * line_h, f"{t['cca_short']}: {a_circ:.2f} {t['unit_cm2']}")
         pdf.text(col2_x, text_y + 3 * line_h, f"{t.get('st_short', 'ST')}: {st_val:.2f}")
+
+        # --- BEWEGUNGSAUSWERTUNG: v, a, j (X / Y Mittelwerte) ---
+        pdf.set_font('Arial', '', 6.5)
+        deriv_y = text_y + 4.3 * line_h
+        u_cms = t.get('unit_cms', 'cm/s')
+        u_cms2 = t.get('unit_cms2', 'cm/s²')
+        u_cms3 = t.get('unit_cms3', 'cm/s³')
+
+        pdf.text(x, deriv_y, f"v (x/y): {vx_mean:.2f} / {vy_mean:.2f} {u_cms}")
+        pdf.text(col2_x, deriv_y, f"a (x/y): {ax_mean:.1f} / {ay_mean:.1f} {u_cms2}")
+        pdf.text(x, deriv_y + line_h, f"j (x/y): {jx_mean:.0f} / {jy_mean:.0f} {u_cms3}")
 
     pdf.output(output_filename)
