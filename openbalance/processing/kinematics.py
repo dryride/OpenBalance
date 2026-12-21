@@ -226,17 +226,58 @@ def calculate_sway_areas(trial, probability=0.95):
     trial.parameters['Area_Circle'] = area_circle
     trial.parameters['Circle_Radius'] = r_cc
 
-    # --- NEU: Outlier Excursion Parameter ---
+    # --- Outlier Excursion Parameters ---
     area_hull = trial.parameters['Area_Hull']
     area_ellipse = trial.parameters['Area_Ellipse']
     
-    # 1. Absolute Flächendifferenz
+    # 1. Absolute area difference
     trial.parameters['Area_Diff'] = area_hull - area_ellipse
     
-    # 2. Dimensionsloses Flächenverhältnis (Verhindert Division durch Null)
+    # 2. Dimensionless area ratio (prevents division by zero)
     if area_ellipse > 0:
         trial.parameters['Area_Ratio'] = area_hull / area_ellipse
     else:
         trial.parameters['Area_Ratio'] = 0.0
 
+    return trial
+
+def calculate_motion_derivatives(trial):
+    """
+    Calculates velocity (v), acceleration (a), and jerk (j)
+    from the COP signal (e.g., COP_x or COP_y).
+    
+    Uses numpy.gradient() for robust numerical differentiation
+    that handles edge cases automatically.
+    
+    Returns:
+        trial with new parameters: 'COP_x_velocity', 'COP_x_acceleration', etc.
+    """
+    if 'COP_x' not in trial.parameters or 'COP_y' not in trial.parameters:
+        raise ValueError("COP must be calculated before computing motion derivatives!")
+    
+    fs = trial.sample_rate
+    dt = 1 / fs
+    
+    for axis in ['x', 'y']:
+        cop_key = f'COP_{axis}'
+        signal = trial.parameters[cop_key]
+        
+        # Velocity (first derivative)
+        velocity = np.gradient(signal, dt)
+        trial.parameters[f'COP_{axis}_velocity'] = velocity
+        trial.parameters[f'COP_{axis}_velocity_mean'] = np.nanmean(np.abs(velocity))
+        trial.parameters[f'COP_{axis}_velocity_max'] = np.nanmax(np.abs(velocity))
+        
+        # Acceleration (second derivative)
+        acceleration = np.gradient(velocity, dt)
+        trial.parameters[f'COP_{axis}_acceleration'] = acceleration
+        trial.parameters[f'COP_{axis}_acceleration_mean'] = np.nanmean(np.abs(acceleration))
+        trial.parameters[f'COP_{axis}_acceleration_max'] = np.nanmax(np.abs(acceleration))
+        
+        # Jerk (third derivative)
+        jerk = np.gradient(acceleration, dt)
+        trial.parameters[f'COP_{axis}_jerk'] = jerk
+        trial.parameters[f'COP_{axis}_jerk_mean'] = np.nanmean(np.abs(jerk))
+        trial.parameters[f'COP_{axis}_jerk_max'] = np.nanmax(np.abs(jerk))
+    
     return trial

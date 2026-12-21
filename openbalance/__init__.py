@@ -16,7 +16,12 @@
 OpenBalance - Ein umfassendes Framework zur Verarbeitung von Posturographie-Daten.
 """
 
-__version__ = "0.1.9"
+from importlib.metadata import version, PackageNotFoundError
+
+try:
+    __version__ = version("openbalance")
+except PackageNotFoundError:
+    __version__ = "0.1.9"
 
 # Zentrale Datenstrukturen für den Nutzer direkt importierbar machen
 from .core.trial import Trial
